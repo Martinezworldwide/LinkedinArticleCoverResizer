@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LinkedIn Article Cover Photo Resizer</title>
+  <style>
+    :root {
+      --bg: #07111f;
+      --panel: #0f1b2d;
+      --panel-2: #13243b;
+      --accent: #0a66c2;
+      --accent-2: #63b3ff;
+      --text: #f4f7fb;
+      --muted: #a9b7c9;
+      --border: rgba(255, 255, 255, 0.12);
+      --danger: #ff6b6b;
+      --success: #4ade80;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: Arial, Helvetica, sans-serif;
+      background:
+        radial-gradient(circle at top left, rgba(10, 102, 194, 0.35), transparent 32rem),
+        linear-gradient(135deg, #04101f, var(--bg));
+      color: var(--text);
+    }
+
+    .page {
+      width: min(1120px, calc(100% - 32px));
+      margin: 0 auto;
+      padding: 40px 0;
+    }
+
+    .hero {
+      display: grid;
+      grid-template-columns: 1.1fr 0.9fr;
+      gap: 24px;
+      align-items: stretch;
+      margin-bottom: 24px;
+    }
+
+    .card {
+      background: rgba(15, 27, 45, 0.88);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      box-shadow: 0 24px 80px rgba(0, 0, 0, 0.35);
+      overflow: hidden;
+    }
+
+    .intro {
+      padding: 32px;
+    }
+
+    h1 {
+      margin: 0 0 12px;
+      font-size: clamp(2rem, 4vw, 4rem);
+      line-height: 0.95;
+      letter-spacing: -0.05em;
+    }
+
+    .lead {
+      margin: 0;
+      color: var(--muted);
+      font-size: 1.05rem;
+      line-height: 1.6;
+    }
+
+    .spec-box {
+      display: grid;
+      gap: 14px;
+      padding: 24px;
+      background: linear-gradient(160deg, rgba(10, 102, 194, 0.25), rgba(99, 179, 255, 0.05));
+    }
+
+    .spec {
+      padding: 16px;
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      background: rgba(255, 255, 255, 0.05);
+    }
+
+    .spec strong {
+      display: block;
+      font-size: 1.8rem;
+      margin-bottom: 4px;
+    }
+
+    .spec span {
+      color: var(--muted);
+    }
+
+    .workspace {
+      display: grid;
+      grid-template-columns: 360px 1fr;
+      gap: 24px;
+    }
+
+    .controls {
+      padding: 24px;
+    }
+
+    .control-group {
+      margin-bottom: 20px;
+    }
+
+    label {
+      display: block;
+      margin-bottom: 8px;
+      font-weight: 700;
+      color: #dce8f8;
+    }
+
+    input[type="file"],
+    select,
+    button {
+      width: 100%;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      font-size: 1rem;
+    }
+
+    input[type="file"],
+    select {
+      background: var(--panel-2);
+      color: var(--text);
+      padding: 12px;
+    }
+
+    .range-row {
+      display: grid;
+      grid-template-columns: 1fr 58px;
+      gap: 12px;
+      align-items: center;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent-2);
+    }
+
+    .value-pill {
+      text-align: center;
+      padding: 8px 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    button {
+      padding: 14px 16px;
+      color: white;
+      background: linear-gradient(135deg, var(--accent), #084f96);
+      cursor: pointer;
+      font-weight: 800;
+      transition: transform 0.2s ease, opacity 0.2s ease;
+    }
+
+    button:hover {
+      transform: translateY(-1px);
+    }
+
+    button:disabled {
+      cursor: not-allowed;
+      opacity: 0.45;
+      transform: none;
+    }
+
+    .secondary-button {
+      margin-top: 10px;
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .status {
+      min-height: 22px;
+      color: var(--muted);
+      font-size: 0.95rem;
+      line-height: 1.45;
+    }
+
+    .status.success {
+      color: var(--success);
+    }
+
+    .status.error {
+      color: var(--danger);
+    }
+
+    .preview-card {
+      padding: 24px;
+    }
+
+    .preview-top {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+
+    .preview-top h2 {
+      margin: 0;
+      font-size: 1.25rem;
+    }
+
+    .dimensions {
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+
+    .canvas-shell {
+      width: 100%;
+      overflow: auto;
+      padding: 16px;
+      border-radius: 18px;
+      background:
+        linear-gradient(45deg, rgba(255,255,255,0.04) 25%, transparent 25%),
+        linear-gradient(-45deg, rgba(255,255,255,0.04) 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, rgba(255,255,255,0.04) 75%),
+        linear-gradient(-45deg, transparent 75%, rgba(255,255,255,0.04) 75%);
+      background-size: 24px 24px;
+      background-position: 0 0, 0 12px, 12px -12px, -12px 0;
+      border: 1px solid var(--border);
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      max-width: 744px;
+      aspect-ratio: 744 / 400;
+      margin: 0 auto;
+      border-radius: 12px;
+      background: #111827;
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.35);
+    }
+
+    .notes {
+      margin-top: 16px;
+      color: var(--muted);
+      line-height: 1.55;
+      font-size: 0.95rem;
+    }
+
+    @media (max-width: 900px) {
+      .hero,
+      .workspace {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <section class="hero">
+      <div class="card intro">
+        <h1>LinkedIn Article Cover Resizer</h1>
+        <p class="lead">
+          Upload any image and export it as an exact LinkedIn article cover photo. This tool runs fully in your browser, so it works on GitHub Pages with plain HTML, CSS, and vanilla JavaScript.
+        </p>
+      </div>
+
+      <div class="card spec-box">
+        <div class="spec">
+          <strong>744 × 400 px</strong>
+          <span>Exact article cover output size</span>
+        </div>
+        <div class="spec">
+          <strong>JPG / PNG</strong>
+          <span>Download-ready export formats</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="workspace">
+      <aside class="card controls">
+        <div class="control-group">
+          <label for="imageInput">Choose image</label>
+          <input id="imageInput" type="file" accept="image/png,image/jpeg,image/webp,image/gif" />
+        </div>
+
+        <div class="control-group">
+          <label for="fitMode">Resize mode</label>
+          <select id="fitMode">
+            <option value="cover">Cover / crop to fill</option>
+            <option value="contain">Contain / no crop</option>
+          </select>
+        </div>
+
+        <div class="control-group">
+          <label for="backgroundColor">Background color for contain mode</label>
+          <input id="backgroundColor" type="color" value="#07111f" />
+        </div>
+
+        <div class="control-group">
+          <label for="positionX">Horizontal position</label>
+          <div class="range-row">
+            <input id="positionX" type="range" min="0" max="100" value="50" />
+            <span id="positionXValue" class="value-pill">50%</span>
+          </div>
+        </div>
+
+        <div class="control-group">
+          <label for="positionY">Vertical position</label>
+          <div class="range-row">
+            <input id="positionY" type="range" min="0" max="100" value="50" />
+            <span id="positionYValue" class="value-pill">50%</span>
+          </div>
+        </div>
+
+        <div class="control-group">
+          <label for="exportFormat">Export format</label>
+          <select id="exportFormat">
+            <option value="image/png">PNG</option>
+            <option value="image/jpeg">JPG</option>
+          </select>
+        </div>
+
+        <button id="downloadButton" disabled>Download resized cover</button>
+        <button id="resetButton" class="secondary-button" disabled>Reset position</button>
+
+        <p id="status" class="status">Upload an image to begin.</p>
+      </aside>
+
+      <section class="card preview-card">
+        <div class="preview-top">
+          <h2>Preview</h2>
+          <span class="dimensions">Canvas output: 744 × 400 px</span>
+        </div>
+
+        <div class="canvas-shell">
+          <canvas id="previewCanvas" width="744" height="400"></canvas>
+        </div>
+
+        <p class="notes">
+          Use <strong>cover</strong> for a clean LinkedIn-style crop. Use <strong>contain</strong> when you must preserve the full image without cutting anything off.
+        </p>
+      </section>
+    </section>
+  </main>
+
+  <script>
+    // LinkedIn article cover target size.
+    const OUTPUT_WIDTH = 744;
+    const OUTPUT_HEIGHT = 400;
+
+    // Get all important interface elements.
+    const imageInput = document.getElementById("imageInput");
+    const fitMode = document.getElementById("fitMode");
+    const backgroundColor = document.getElementById("backgroundColor");
+    const positionX = document.getElementById("positionX");
+    const positionY = document.getElementById("positionY");
+    const positionXValue = document.getElementById("positionXValue");
+    const positionYValue = document.getElementById("positionYValue");
+    const exportFormat = document.getElementById("exportFormat");
+    const downloadButton = document.getElementById("downloadButton");
+    const resetButton = document.getElementById("resetButton");
+    const statusMessage = document.getElementById("status");
+    const canvas = document.getElementById("previewCanvas");
+    const ctx = canvas.getContext("2d");
+
+    let loadedImage = null;
+    let originalFileName = "linkedin-article-cover";
+
+    function setStatus(message, type = "") {
+      statusMessage.textContent = message;
+      statusMessage.className = `status ${type}`.trim();
+    }
+
+    function drawEmptyCanvas() {
+      ctx.fillStyle = "#111827";
+      ctx.fillRect(0, 0, OUTPUT_WIDTH, OUTPUT_HEIGHT);
+
+      ctx.fillStyle = "#a9b7c9";
+      ctx.font = "bold 28px Arial";
+      ctx.textAlign = "center";
+      ctx.fillText("744 × 400", OUTPUT_WIDTH / 2, OUTPUT_HEIGHT / 2 - 8);
+
+      ctx.font = "16px Arial";
+      ctx.fillText("Upload an image to resize", OUTPUT_WIDTH / 2, OUTPUT_HEIGHT / 2 + 24);
+    }
+
+    function updateRangeLabels() {
+      positionXValue.textContent = `${positionX.value}%`;
+      positionYValue.textContent = `${positionY.value}%`;
+    }
+
+    function calculateDrawRectangle(imageWidth, imageHeight) {
+      const canvasRatio = OUTPUT_WIDTH / OUTPUT_HEIGHT;
+      const imageRatio = imageWidth / imageHeight;
+      const mode = fitMode.value;
+
+      let drawWidth;
+      let drawHeight;
+
+      if (mode === "cover") {
+        if (imageRatio > canvasRatio) {
+          drawHeight = OUTPUT_HEIGHT;
+          drawWidth = OUTPUT_HEIGHT * imageRatio;
+        } else {
+          drawWidth = OUTPUT_WIDTH;
+          drawHeight = OUTPUT_WIDTH / imageRatio;
+        }
+      } else {
+        if (imageRatio > canvasRatio) {
+          drawWidth = OUTPUT_WIDTH;
+          drawHeight = OUTPUT_WIDTH / imageRatio;
+        } else {
+          drawHeight = OUTPUT_HEIGHT;
+          drawWidth = OUTPUT_HEIGHT * imageRatio;
+        }
+      }
+
+      const extraX = OUTPUT_WIDTH - drawWidth;
+      const extraY = OUTPUT_HEIGHT - drawHeight;
+      const x = extraX * (Number(positionX.value) / 100);
+      const y = extraY * (Number(positionY.value) / 100);
+
+      return { x, y, drawWidth, drawHeight };
+    }
+
+    function renderImage() {
+      updateRangeLabels();
+
+      if (!loadedImage) {
+        drawEmptyCanvas();
+        return;
+      }
+
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = "high";
+
+      ctx.fillStyle = backgroundColor.value;
+      ctx.fillRect(0, 0, OUTPUT_WIDTH, OUTPUT_HEIGHT);
+
+      const rect = calculateDrawRectangle(loadedImage.naturalWidth, loadedImage.naturalHeight);
+      ctx.drawImage(loadedImage, rect.x, rect.y, rect.drawWidth, rect.drawHeight);
+
+      setStatus(
+        `Loaded ${loadedImage.naturalWidth} × ${loadedImage.naturalHeight}px. Output will be exactly ${OUTPUT_WIDTH} × ${OUTPUT_HEIGHT}px.`,
+        "success"
+      );
+    }
+
+    function loadSelectedImage(file) {
+      if (!file) return;
+
+      if (!file.type.startsWith("image/")) {
+        setStatus("Please choose a valid image file.", "error");
+        return;
+      }
+
+      originalFileName = file.name.replace(/\.[^/.]+$/, "") || "linkedin-article-cover";
+
+      const reader = new FileReader();
+      reader.onload = function(event) {
+        const img = new Image();
+        img.onload = function() {
+          loadedImage = img;
+          downloadButton.disabled = false;
+          resetButton.disabled = false;
+          renderImage();
+        };
+        img.onerror = function() {
+          setStatus("This image could not be loaded. Try a JPG or PNG file.", "error");
+        };
+        img.src = event.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function downloadCanvasImage() {
+      if (!loadedImage) return;
+
+      const format = exportFormat.value;
+      const extension = format === "image/jpeg" ? "jpg" : "png";
+      const quality = format === "image/jpeg" ? 0.92 : undefined;
+      const dataUrl = canvas.toDataURL(format, quality);
+
+      const link = document.createElement("a");
+      link.href = dataUrl;
+      link.download = `${originalFileName}-linkedin-article-cover-744x400.${extension}`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
+
+    function resetPosition() {
+      positionX.value = 50;
+      positionY.value = 50;
+      renderImage();
+    }
+
+    imageInput.addEventListener("change", function(event) {
+      loadSelectedImage(event.target.files[0]);
+    });
+
+    fitMode.addEventListener("change", renderImage);
+    backgroundColor.addEventListener("input", renderImage);
+    positionX.addEventListener("input", renderImage);
+    positionY.addEventListener("input", renderImage);
+    exportFormat.addEventListener("change", renderImage);
+    downloadButton.addEventListener("click", downloadCanvasImage);
+    resetButton.addEventListener("click", resetPosition);
+
+    drawEmptyCanvas();
+  </script>
+</body>
+</html>
