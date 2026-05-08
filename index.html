@@ -315,6 +315,23 @@
         </div>
 
         <div class="control-group">
+          <label for="exportSize">Export size</label>
+          <select id="exportSize">
+            <option value="1">Exact LinkedIn size: 744 × 400</option>
+            <option value="2" selected>Sharper 2× size: 1488 × 800</option>
+            <option value="3">Ultra sharp 3× size: 2232 × 1200</option>
+          </select>
+        </div>
+
+        <div class="control-group">
+          <label for="sharpenAmount">Extra sharpness</label>
+          <div class="range-row">
+            <input id="sharpenAmount" type="range" min="0" max="2" step="1" value="1" />
+            <span id="sharpenValue" class="value-pill">Medium</span>
+          </div>
+        </div>
+
+        <div class="control-group">
           <label for="exportFormat">Export format</label>
           <select id="exportFormat">
             <option value="image/png">PNG</option>
@@ -358,6 +375,9 @@
     const positionY = document.getElementById("positionY");
     const positionXValue = document.getElementById("positionXValue");
     const positionYValue = document.getElementById("positionYValue");
+    const exportSize = document.getElementById("exportSize");
+    const sharpenAmount = document.getElementById("sharpenAmount");
+    const sharpenValue = document.getElementById("sharpenValue");
     const exportFormat = document.getElementById("exportFormat");
     const downloadButton = document.getElementById("downloadButton");
     const resetButton = document.getElementById("resetButton");
@@ -389,10 +409,13 @@
     function updateRangeLabels() {
       positionXValue.textContent = `${positionX.value}%`;
       positionYValue.textContent = `${positionY.value}%`;
+
+      const sharpnessLabels = ["Off", "Medium", "Strong"];
+      sharpenValue.textContent = sharpnessLabels[Number(sharpenAmount.value)];
     }
 
-    function calculateDrawRectangle(imageWidth, imageHeight) {
-      const canvasRatio = OUTPUT_WIDTH / OUTPUT_HEIGHT;
+    function calculateDrawRectangle(imageWidth, imageHeight, targetWidth = OUTPUT_WIDTH, targetHeight = OUTPUT_HEIGHT) {
+      const canvasRatio = targetWidth / targetHeight;
       const imageRatio = imageWidth / imageHeight;
       const mode = fitMode.value;
 
@@ -401,11 +424,11 @@
 
       if (mode === "cover") {
         if (imageRatio > canvasRatio) {
-          drawHeight = OUTPUT_HEIGHT;
-          drawWidth = OUTPUT_HEIGHT * imageRatio;
+          drawHeight = targetHeight;
+          drawWidth = targetHeight * imageRatio;
         } else {
-          drawWidth = OUTPUT_WIDTH;
-          drawHeight = OUTPUT_WIDTH / imageRatio;
+          drawWidth = targetWidth;
+          drawHeight = targetWidth / imageRatio;
         }
       } else {
         if (imageRatio > canvasRatio) {
@@ -417,12 +440,77 @@
         }
       }
 
-      const extraX = OUTPUT_WIDTH - drawWidth;
-      const extraY = OUTPUT_HEIGHT - drawHeight;
+      const extraX = targetWidth - drawWidth;
+      const extraY = targetHeight - drawHeight;
       const x = extraX * (Number(positionX.value) / 100);
       const y = extraY * (Number(positionY.value) / 100);
 
       return { x, y, drawWidth, drawHeight };
+    }
+
+    function applySharpening(targetCanvas, amount) {
+      if (amount === 0) return;
+
+      const targetContext = targetCanvas.getContext("2d");
+      const width = targetCanvas.width;
+      const height = targetCanvas.height;
+      const imageData = targetContext.getImageData(0, 0, width, height);
+      const source = imageData.data;
+      const output = new Uint8ClampedArray(source);
+
+      const centerWeight = amount === 1 ? 5 : 9;
+      const sideWeight = amount === 1 ? -1 : -2;
+
+      for (let y = 1; y < height - 1; y++) {
+        for (let x = 1; x < width - 1; x++) {
+          const pixel = (y * width + x) * 4;
+
+          for (let channel = 0; channel < 3; channel++) {
+            const top = pixel - width * 4 + channel;
+            const left = pixel - 4 + channel;
+            const center = pixel + channel;
+            const right = pixel + 4 + channel;
+            const bottom = pixel + width * 4 + channel;
+
+            output[center] = Math.max(
+              0,
+              Math.min(
+                255,
+                source[center] * centerWeight +
+                source[top] * sideWeight +
+                source[left] * sideWeight +
+                source[right] * sideWeight +
+                source[bottom] * sideWeight
+              )
+            );
+          }
+        }
+      }
+
+      imageData.data.set(output);
+      targetContext.putImageData(imageData, 0, 0);
+    }
+
+    function drawImageToCanvas(targetCanvas, targetWidth, targetHeight, shouldSharpen = false) {
+      const targetContext = targetCanvas.getContext("2d");
+
+      targetContext.imageSmoothingEnabled = true;
+      targetContext.imageSmoothingQuality = "high";
+      targetContext.fillStyle = backgroundColor.value;
+      targetContext.fillRect(0, 0, targetWidth, targetHeight);
+
+      const rect = calculateDrawRectangle(
+        loadedImage.naturalWidth,
+        loadedImage.naturalHeight,
+        targetWidth,
+        targetHeight
+      );
+
+      targetContext.drawImage(loadedImage, rect.x, rect.y, rect.drawWidth, rect.drawHeight);
+
+      if (shouldSharpen) {
+        applySharpening(targetCanvas, Number(sharpenAmount.value));
+      }
     }
 
     function renderImage() {
@@ -433,17 +521,11 @@
         return;
       }
 
-      ctx.imageSmoothingEnabled = true;
-      ctx.imageSmoothingQuality = "high";
+      drawImageToCanvas(canvas, OUTPUT_WIDTH, OUTPUT_HEIGHT, false);
 
-      ctx.fillStyle = backgroundColor.value;
-      ctx.fillRect(0, 0, OUTPUT_WIDTH, OUTPUT_HEIGHT);
-
-      const rect = calculateDrawRectangle(loadedImage.naturalWidth, loadedImage.naturalHeight);
-      ctx.drawImage(loadedImage, rect.x, rect.y, rect.drawWidth, rect.drawHeight);
-
+      const scale = Number(exportSize.value);
       setStatus(
-        `Loaded ${loadedImage.naturalWidth} × ${loadedImage.naturalHeight}px. Output will be exactly ${OUTPUT_WIDTH} × ${OUTPUT_HEIGHT}px.`,
+        `Loaded ${loadedImage.naturalWidth} × ${loadedImage.naturalHeight}px. Download will export ${OUTPUT_WIDTH * scale} × ${OUTPUT_HEIGHT * scale}px for better LinkedIn sharpness.`,
         "success"
       );
     }
@@ -478,14 +560,23 @@
     function downloadCanvasImage() {
       if (!loadedImage) return;
 
+      const scale = Number(exportSize.value);
+      const exportWidth = OUTPUT_WIDTH * scale;
+      const exportHeight = OUTPUT_HEIGHT * scale;
+      const exportCanvas = document.createElement("canvas");
+      exportCanvas.width = exportWidth;
+      exportCanvas.height = exportHeight;
+
+      drawImageToCanvas(exportCanvas, exportWidth, exportHeight, true);
+
       const format = exportFormat.value;
       const extension = format === "image/jpeg" ? "jpg" : "png";
-      const quality = format === "image/jpeg" ? 0.92 : undefined;
-      const dataUrl = canvas.toDataURL(format, quality);
+      const quality = format === "image/jpeg" ? 0.96 : undefined;
+      const dataUrl = exportCanvas.toDataURL(format, quality);
 
       const link = document.createElement("a");
       link.href = dataUrl;
-      link.download = `${originalFileName}-linkedin-article-cover-744x400.${extension}`;
+      link.download = `${originalFileName}-linkedin-article-cover-${exportWidth}x${exportHeight}.${extension}`;
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
@@ -505,6 +596,8 @@
     backgroundColor.addEventListener("input", renderImage);
     positionX.addEventListener("input", renderImage);
     positionY.addEventListener("input", renderImage);
+    exportSize.addEventListener("change", renderImage);
+    sharpenAmount.addEventListener("input", renderImage);
     exportFormat.addEventListener("change", renderImage);
     downloadButton.addEventListener("click", downloadCanvasImage);
     resetButton.addEventListener("click", resetPosition);
@@ -513,3 +606,4 @@
   </script>
 </body>
 </html>
+
